@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DJI Neo — 訂閱電子報</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@400;700;800&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #060a14;
+    --bg2: #0c1220;
+    --bg3: #0f1828;
+    --blue: #3a9fff;
+    --blue-dim: rgba(58,159,255,0.15);
+    --purple: #8b6cf7;
+    --purple-dim: rgba(139,108,247,0.15);
+    --text: #e8f2ff;
+    --text-muted: rgba(180,210,255,0.55);
+    --border: rgba(58,159,255,0.18);
+    --border-soft: rgba(255,255,255,0.07);
+    --glow: 0 0 40px rgba(58,159,255,0.25);
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* STARS */
+  #canvas-stars {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* NOISE OVERLAY */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.4;
+  }
+
+  /* NAV */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    padding: 18px 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(to bottom, rgba(6,10,20,0.95), transparent);
+    backdrop-filter: blur(12px);
+  }
+
+  .nav-logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .nav-logo span { color: var(--blue); }
+
+  .nav-links {
+    display: flex;
+    gap: 32px;
+    list-style: none;
+  }
+
+  .nav-links a {
+    font-size: 13px;
+    color: var(--text-muted);
+    text-decoration: none;
+    letter-spacing: 0.04em;
+    transition: color 0.2s;
+  }
+
+  .nav-links a:hover { color: var(--text); }
+
+  .nav-cta {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--blue) !important;
+    border: 1px solid var(--border);
+    padding: 8px 18px;
+    border-radius: 20px;
+    transition: background 0.2s !important;
+  }
+
+  .nav-cta:hover { background: var(--blue-dim) !important; }
+
+  /* HERO */
+  .hero {
+    position: relative;
+    z-index: 2;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 120px 24px 80px;
+    text-align: center;
+    overflow: hidden;
+  }
+
+  .hero-glow {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -55%);
+    width: 700px;
+    height: 700px;
+    background: radial-gradient(ellipse at center, rgba(58,159,255,0.1) 0%, rgba(139,108,247,0.07) 40%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--blue);
+    border: 1px solid var(--border);
+    padding: 6px 16px;
+    border-radius: 20px;
+    background: var(--blue-dim);
+    margin-bottom: 28px;
+    animation: fadeUp 0.8s ease both;
+  }
+
+  .hero-eyebrow::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--blue);
+    border-radius: 50%;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }
+
+  .hero-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(52px, 8vw, 96px);
+    font-weight: 800;
+    line-height: 1.0;
+    letter-spacing: -0.035em;
+    color: var(--text);
+    margin-bottom: 10px;
+    position: relative;
+    z-index: 2;
+    animation: fadeUp 0.8s 0.1s ease both;
+  }
+
+  .hero-title .gradient {
+    background: linear-gradient(90deg, #3a9fff 0%, #8b6cf7 50%, #3a9fff 100%);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: shine 4s linear infinite;
+  }
+
+  @keyframes shine { to { background-position: 200% center; } }
+
+  .hero-sub {
+    font-size: clamp(16px, 2vw, 20px);
+    color: var(--text-muted);
+    max-width: 520px;
+    line-height: 1.65;
+    margin: 16px auto 0;
+    animation: fadeUp 0.8s 0.2s ease both;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* DRONE SVG */
+  .drone-wrap {
+    position: relative;
+    z-index: 2;
+    margin: 48px 0 40px;
+    animation: fadeUp 0.8s 0.15s ease both;
+  }
+
+  .drone-rings {
+    position: absolute;
+    inset: -40px;
+    pointer-events: none;
+  }
+
+  .d-ring {
+    position: absolute;
+    top: 50%; left: 50%;
+    border-radius: 50%;
+    border: 1px solid rgba(58,159,255,0.15);
+    animation: expand-ring 4s ease-out infinite;
+  }
+
+  @keyframes expand-ring {
+    from { transform: translate(-50%,-50%) scale(0.5); opacity: 0.8; }
+    to   { transform: translate(-50%,-50%) scale(2.5); opacity: 0; }
+  }
+
+  .drone-svg-main {
+    display: block;
+    filter: drop-shadow(0 0 24px rgba(58,159,255,0.5)) drop-shadow(0 0 60px rgba(139,108,247,0.2));
+    animation: levitate 3s ease-in-out infinite;
+  }
+
+  @keyframes levitate {
+    0%,100% { transform: translateY(0) rotate(-1deg); }
+    50%      { transform: translateY(-18px) rotate(1deg); }
+  }
+
+  /* FORM CARD */
+  .form-section {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    animation: fadeUp 0.8s 0.3s ease both;
+  }
+
+  .form-card {
+    background: rgba(12,18,32,0.8);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 36px 40px;
+    backdrop-filter: blur(20px);
+    box-shadow: var(--glow), inset 0 1px 0 rgba(255,255,255,0.06);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .form-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 20%; right: 20%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(58,159,255,0.6), transparent);
+  }
+
+  .form-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 16px;
+    display: block;
+    text-align: center;
+  }
+
+  .input-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  .email-input {
+    flex: 1;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border-soft);
+    border-radius: 12px;
+    padding: 14px 18px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s, background 0.2s;
+  }
+
+  .email-input::placeholder { color: rgba(180,210,255,0.3); }
+
+  .email-input:focus {
+    border-color: rgba(58,159,255,0.5);
+    background: rgba(58,159,255,0.05);
+  }
+
+  .submit-btn {
+    background: linear-gradient(135deg, #2d8fff 0%, #7c5af7 100%);
+    border: none;
+    color: #fff;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 14px 24px;
+    border-radius: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.15s, opacity 0.15s, box-shadow 0.2s;
+    box-shadow: 0 4px 20px rgba(58,120,255,0.35);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .submit-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to right, transparent 0%, rgba(255,255,255,0.15) 50%, transparent 100%);
+    transform: translateX(-100%);
+    transition: transform 0.4s ease;
+  }
+
+  .submit-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 28px rgba(58,120,255,0.5); }
+  .submit-btn:hover::after { transform: translateX(100%); }
+  .submit-btn:active { transform: scale(0.98); }
+
+  .form-note {
+    font-size: 11px;
+    color: rgba(160,200,255,0.4);
+    text-align: center;
+    margin-top: 14px;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.03em;
+  }
+
+  .success-msg {
+    display: none;
+    text-align: center;
+    padding: 16px;
+    color: #5de8a8;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .success-msg .check {
+    font-size: 28px;
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  /* PERKS ROW */
+  .perks {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin: 28px auto 0;
+    max-width: 540px;
+    animation: fadeUp 0.8s 0.4s ease both;
+  }
+
+  .perk {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+    padding: 8px 14px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border-soft);
+    border-radius: 20px;
+  }
+
+  .perk-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--blue);
+    flex-shrink: 0;
+  }
+
+  /* FEATURE STRIP */
+  .features {
+    position: relative;
+    z-index: 2;
+    padding: 100px 24px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--blue);
+    text-align: center;
+    margin-bottom: 16px;
+  }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(32px, 5vw, 52px);
+    font-weight: 800;
+    text-align: center;
+    letter-spacing: -0.03em;
+    margin-bottom: 60px;
+    line-height: 1.1;
+  }
+
+  .feat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+  }
+
+  .feat-item {
+    background: var(--bg2);
+    border: 1px solid var(--border-soft);
+    border-radius: 16px;
+    padding: 28px 24px;
+    transition: border-color 0.3s, transform 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .feat-item::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(58,159,255,0.3), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .feat-item:hover {
+    border-color: var(--border);
+    transform: translateY(-4px);
+  }
+
+  .feat-item:hover::before { opacity: 1; }
+
+  .feat-icon {
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    background: var(--blue-dim);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    margin-bottom: 16px;
+  }
+
+  .feat-item h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: var(--text);
+  }
+
+  .feat-item p {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+
+  /* SPEC TABLE */
+  .specs-section {
+    position: relative;
+    z-index: 2;
+    padding: 80px 24px 100px;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  .spec-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  .spec-table tr {
+    border-bottom: 1px solid var(--border-soft);
+    transition: background 0.2s;
+  }
+
+  .spec-table tr:hover { background: rgba(255,255,255,0.025); }
+
+  .spec-table td {
+    padding: 14px 16px;
+  }
+
+  .spec-table td:first-child {
+    color: var(--text-muted);
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    width: 40%;
+  }
+
+  .spec-table td:last-child {
+    color: var(--text);
+    font-weight: 500;
+    text-align: right;
+  }
+
+  /* BOTTOM CTA */
+  .bottom-cta {
+    position: relative;
+    z-index: 2;
+    padding: 100px 24px;
+    text-align: center;
+  }
+
+  .bottom-cta h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(36px, 6vw, 68px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    margin-bottom: 20px;
+  }
+
+  .bottom-cta p {
+    font-size: 16px;
+    color: var(--text-muted);
+    margin-bottom: 40px;
+    max-width: 400px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .btn-group {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #2d8fff, #7c5af7);
+    color: #fff;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 16px 36px;
+    border-radius: 28px;
+    border: none;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    transition: transform 0.15s, box-shadow 0.2s;
+    box-shadow: 0 6px 28px rgba(58,120,255,0.4);
+  }
+
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 36px rgba(58,120,255,0.55); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text-muted);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 15px;
+    padding: 16px 36px;
+    border-radius: 28px;
+    border: 1px solid var(--border-soft);
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    transition: color 0.2s, border-color 0.2s;
+  }
+
+  .btn-ghost:hover { color: var(--text); border-color: var(--border); }
+
+  /* DIVIDER */
+  .divider {
+    position: relative;
+    z-index: 2;
+    height: 1px;
+    max-width: 800px;
+    margin: 0 auto;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+  }
+
+  /* FOOTER */
+  footer {
+    position: relative;
+    z-index: 2;
+    padding: 40px 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    border-top: 1px solid var(--border-soft);
+  }
+
+  footer p {
+    font-size: 12px;
+    color: rgba(160,200,255,0.3);
+    font-family: 'DM Mono', monospace;
+  }
+
+  footer a {
+    font-size: 12px;
+    color: rgba(160,200,255,0.35);
+    text-decoration: none;
+    font-family: 'DM Mono', monospace;
+    transition: color 0.2s;
+  }
+
+  footer a:hover { color: var(--blue); }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .reveal {
+    opacity: 0;
+    transform: translateY(32px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+
+  .reveal.visible {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* SCAN LINE */
+  .scanline {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(58,159,255,0.6), transparent);
+    animation: scandown 8s linear infinite;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  @keyframes scandown {
+    from { top: -2px; opacity: 0.6; }
+    to   { top: 100vh; opacity: 0; }
+  }
+
+  @media (max-width: 600px) {
+    nav { padding: 16px 20px; }
+    .nav-links { display: none; }
+    .form-card { padding: 28px 20px; }
+    .input-row { flex-direction: column; }
+    footer { flex-direction: column; text-align: center; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="canvas-stars"></canvas>
+<div class="scanline"></div>
+
+<nav>
+  <a href="#" class="nav-logo">DJI <span>Neo</span></a>
+  <ul class="nav-links">
+    <li><a href="#features">功能</a></li>
+    <li><a href="#specs">規格</a></li>
+    <li><a href="#subscribe" class="nav-cta">訂閱電子報</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-glow"></div>
+
+  <div class="hero-eyebrow">最新動態 · 獨家優惠 · 飛行技巧</div>
+
+  <h1 class="hero-title">
+    飛越每個<br><span class="gradient">精彩瞬間</span>
+  </h1>
+
+  <p class="hero-sub">訂閱 DJI Neo 電子報，第一手掌握飛行技巧、韌體更新、限定折扣，以及來自世界各地飛手的精彩故事。</p>
+
+  <!-- DRONE -->
+  <div class="drone-wrap">
+    <div class="drone-rings">
+      <div class="d-ring" style="width:180px;height:180px;animation-delay:0s;"></div>
+      <div class="d-ring" style="width:180px;height:180px;animation-delay:1.3s;"></div>
+      <div class="d-ring" style="width:180px;height:180px;animation-delay:2.6s;"></div>
+    </div>
+    <svg class="drone-svg-main" width="260" height="200" viewBox="0 0 200 160">
+      <defs>
+        <radialGradient id="gBody" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#2a3560"/>
+          <stop offset="100%" stop-color="#0f1428"/>
+        </radialGradient>
+        <filter id="glow-f">
+          <feGaussianBlur stdDeviation="2" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <g transform="translate(100,80)">
+        <!-- propellers -->
+        <ellipse cx="-48" cy="-9" rx="32" ry="9" fill="none" stroke="#3a9fff" stroke-width="1.2" opacity="0.5">
+          <animateTransform attributeName="transform" type="rotate" from="0 -48 -9" to="360 -48 -9" dur="0.38s" repeatCount="indefinite"/>
+        </ellipse>
+        <ellipse cx="48" cy="-9" rx="32" ry="9" fill="none" stroke="#3a9fff" stroke-width="1.2" opacity="0.5">
+          <animateTransform attributeName="transform" type="rotate" from="360 48 -9" to="0 48 -9" dur="0.38s" repeatCount="indefinite"/>
+        </ellipse>
+        <ellipse cx="-48" cy="9" rx="32" ry="9" fill="none" stroke="#8b6cf7" stroke-width="1.2" opacity="0.5">
+          <animateTransform attributeName="transform" type="rotate" from="0 -48 9" to="360 -48 9" dur="0.32s" repeatCount="indefinite"/>
+        </ellipse>
+        <ellipse cx="48" cy="9" rx="32" ry="9" fill="none" stroke="#8b6cf7" stroke-width="1.2" opacity="0.5">
+          <animateTransform attributeName="transform" type="rotate" from="360 48 9" to="0 48 9" dur="0.32s" repeatCount="indefinite"/>
+        </ellipse>
+        <!-- arms -->
+        <line x1="-62" y1="-7" x2="-8" y2="-2" stroke="#4a5580" stroke-width="2.5" stroke-linecap="round"/>
+        <line x1="62" y1="-7" x2="8" y2="-2" stroke="#4a5580" stroke-width="2.5" stroke-linecap="round"/>
+        <line x1="-62" y1="7" x2="-8" y2="2" stroke="#4a5580" stroke-width="2.5" stroke-linecap="round"/>
+        <line x1="62" y1="7" x2="8" y2="2" stroke="#4a5580" stroke-width="2.5" stroke-linecap="round"/>
+        <!-- body -->
+        <rect x="-24" y="-16" width="48" height="32" rx="7" fill="url(#gBody)" stroke="#3a9fff" stroke-width="1.3"/>
+        <!-- camera lens -->
+        <rect x="-14" y="-10" width="28" height="20" rx="5" fill="#080e1e"/>
+        <circle cx="0" cy="2" r="8" fill="#0a1020" stroke="#2d6aaa" stroke-width="0.8"/>
+        <circle cx="0" cy="2" r="5" fill="#0f1830" stroke="#1a4880" stroke-width="0.6"/>
+        <circle cx="0" cy="2" r="2.5" fill="#1a3a6e"/>
+        <!-- status LED -->
+        <circle cx="14" cy="-10" r="2.5" fill="#3a9fff" opacity="0.9">
+          <animate attributeName="opacity" values="0.9;0.2;0.9" dur="1.6s" repeatCount="indefinite"/>
+        </circle>
+        <!-- motor hubs -->
+        <circle cx="-48" cy="-9" r="6" fill="#1e2a45" stroke="#3a9fff" stroke-width="1"/>
+        <circle cx="48" cy="-9" r="6" fill="#1e2a45" stroke="#3a9fff" stroke-width="1"/>
+        <circle cx="-48" cy="9" r="6" fill="#1e2a45" stroke="#8b6cf7" stroke-width="1"/>
+        <circle cx="48" cy="9" r="6" fill="#1e2a45" stroke="#8b6cf7" stroke-width="1"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- SUBSCRIBE FORM -->
+  <div class="form-section" id="subscribe">
+    <div class="form-card">
+      <span class="form-label">加入 12,400+ 位飛行愛好者</span>
+      <div class="input-row" id="form-row">
+        <input type="email" class="email-input" id="email-input" placeholder="輸入你的電子郵件地址…">
+        <button class="submit-btn" onclick="handleSubmit()">訂閱電子報 →</button>
+      </div>
+      <div class="success-msg" id="success-msg">
+        <span class="check">🛸</span>
+        訂閱成功！歡迎加入 DJI Neo 社群，準備起飛吧。
+      </div>
+      <p class="form-note">每月兩次 · 不發垃圾信 · 隨時取消</p>
+    </div>
+  </div>
+
+  <!-- PERKS -->
+  <div class="perks">
+    <div class="perk"><div class="perk-dot"></div>獨家飛行技巧</div>
+    <div class="perk"><div class="perk-dot"></div>韌體更新搶先知</div>
+    <div class="perk"><div class="perk-dot"></div>限定折扣碼</div>
+    <div class="perk"><div class="perk-dot"></div>社群精選影片</div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- FEATURES -->
+<section class="features" id="features">
+  <p class="section-label reveal">為什麼選擇 Neo</p>
+  <h2 class="section-title reveal">口袋裡的<br>電影攝影機</h2>
+  <div class="feat-grid">
+    <div class="feat-item reveal">
+      <div class="feat-icon">✋</div>
+      <h3>掌上起降</h3>
+      <p>按下按鈕，無人機從你的掌心直接起飛。無需遙控器，讓拍攝回歸最直覺的體驗。</p>
+    </div>
+    <div class="feat-item reveal" style="transition-delay:0.08s">
+      <div class="feat-icon">🎯</div>
+      <h3>AI 智能追蹤</h3>
+      <p>無論騎車、跑步、滑板，Neo 的 AI 演算法讓你始終在鏡頭中心，不需任何手動操控。</p>
+    </div>
+    <div class="feat-item reveal" style="transition-delay:0.16s">
+      <div class="feat-icon">🎬</div>
+      <h3>8 種快拍模式</h3>
+      <p>火箭升空、漸遠、螺旋、環繞、彗星、滾轉、漸近、Boomerang，一鍵完成電影級鏡頭。</p>
+    </div>
+    <div class="feat-item reveal" style="transition-delay:0.24s">
+      <div class="feat-icon">⚖️</div>
+      <h3>135g 超輕量</h3>
+      <p>比你的手機還輕。放進口袋就出發，美國免 FAA 登記，隨時隨地準備起飛。</p>
+    </div>
+    <div class="feat-item reveal" style="transition-delay:0.32s">
+      <div class="feat-icon">📷</div>
+      <h3>4K UHD 鏡頭</h3>
+      <p>搭載高性能穩像系統，色彩鮮豔逼真，在任何光線環境下都能捕捉驚人畫質。</p>
+    </div>
+    <div class="feat-item reveal" style="transition-delay:0.40s">
+      <div class="feat-icon">🛡️</div>
+      <h3>內建護槳設計</h3>
+      <p>整體護槳結構讓你能在室內飛行，家中、辦公室、場館隨處都是你的拍攝舞台。</p>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- SPECS -->
+<section class="specs-section" id="specs">
+  <p class="section-label reveal">詳細規格</p>
+  <h2 class="section-title reveal">數字說明<br>一切</h2>
+  <table class="spec-table reveal">
+    <tr><td>重量</td><td>135 g</td></tr>
+    <tr><td>影片解析度</td><td>4K UHD / 60fps</td></tr>
+    <tr><td>最長飛行時間</td><td>30 分鐘</td></tr>
+    <tr><td>最高時速</td><td>36 km/h</td></tr>
+    <tr><td>內建儲存</td><td>22 GB</td></tr>
+    <tr><td>快拍模式</td><td>8 種</td></tr>
+    <tr><td>穩像技術</td><td>EIS 電子防震</td></tr>
+    <tr><td>控制方式</td><td>掌上 / App / 遙控器 / 體感</td></tr>
+    <tr><td>尺寸（展開）</td><td>158 × 159 × 67 mm</td></tr>
+    <tr><td>定價</td><td>USD $199</td></tr>
+  </table>
+</section>
+
+<div class="divider"></div>
+
+<!-- BOTTOM CTA -->
+<section class="bottom-cta">
+  <h2 class="reveal">準備好<br><span style="background:linear-gradient(90deg,#3a9fff,#8b6cf7);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">起飛了嗎？</span></h2>
+  <p class="reveal">訂閱電子報，成為第一批知道最新消息的飛行愛好者。</p>
+  <div class="btn-group reveal">
+    <a href="#subscribe" class="btn-primary">立即訂閱 →</a>
+    <a href="https://www.amazon.com/dp/B07FTPX71F" class="btn-ghost" target="_blank">前往 Amazon 購買</a>
+  </div>
+</section>
+
+<footer>
+  <p>© 2025 DJI Neo Newsletter. 非 DJI 官方網站。</p>
+  <div style="display:flex;gap:24px;">
+    <a href="#">隱私政策</a>
+    <a href="#">取消訂閱</a>
+    <a href="https://www.dji.com" target="_blank">DJI 官網</a>
+  </div>
+</footer>
+
+<script>
+  /* STARFIELD */
+  const canvas = document.getElementById('canvas-stars');
+  const ctx = canvas.getContext('2d');
+  let stars = [];
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+
+  function initStars() {
+    stars = [];
+    for (let i = 0; i < 180; i++) {
+      stars.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 1.6 + 0.2,
+        op: Math.random() * 0.7 + 0.1,
+        speed: Math.random() * 0.3 + 0.05,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  let t = 0;
+  function drawStars() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    t += 0.012;
+    stars.forEach(s => {
+      const op = s.op * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(180,220,255,${op})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(drawStars);
+  }
+
+  window.addEventListener('resize', () => { resize(); initStars(); });
+  resize(); initStars(); drawStars();
+
+  /* SCROLL REVEAL */
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+  }, { threshold: 0.12 });
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+  /* FORM */
+  function handleSubmit() {
+    const val = document.getElementById('email-input').value.trim();
+    if (!val || !val.includes('@')) {
+      document.getElementById('email-input').style.borderColor = 'rgba(255,100,80,0.6)';
+      setTimeout(() => document.getElementById('email-input').style.borderColor = '', 1500);
+      return;
+    }
+    document.getElementById('form-row').style.display = 'none';
+    document.getElementById('success-msg').style.display = 'block';
+  }
+
+  document.getElementById('email-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') handleSubmit();
+  });
+</script>
+</body>
+</html>
